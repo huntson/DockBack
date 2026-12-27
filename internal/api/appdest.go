@@ -13,6 +13,7 @@ import (
 
 	"dockback/internal/appbackup"
 	"dockback/internal/backup"
+	"dockback/internal/crypto"
 	"dockback/internal/storage"
 	"dockback/internal/store"
 	"dockback/internal/version"
@@ -190,8 +191,18 @@ func (s *Server) appExternalBackupCore(parent context.Context) (fname string, pu
 		af.Close()
 		return "", nil, nil, fmt.Errorf("archive failed: %w", aerr)
 	}
-	af.Close()
-
+	if err := af.Close(); err != nil {
+		return "", nil, nil, err
+	}
+	input, err := os.Open(arch)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	digest, err := crypto.CipherSHA256(input)
+	input.Close()
+	if err != nil {
+		return "", nil, nil, err
+	}
 	fname = appbackup.NewName(time.Now())
 	key := appRemotePrefix + "/" + fname
 	pushed = []string{}
@@ -213,7 +224,7 @@ func (s *Server) appExternalBackupCore(parent context.Context) (fname string, pu
 			continue
 		}
 		ctx, cancel := context.WithTimeout(parent, 10*time.Minute)
-		_, perr := b.Put(ctx, key, f)
+		perr := uploadAppArchive(ctx, b, key, f, digest)
 		cancel()
 		f.Close()
 		if perr != nil {

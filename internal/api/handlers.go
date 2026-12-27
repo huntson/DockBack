@@ -3873,6 +3873,8 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	autoprune, _ := s.store.GetSetting("retention.autoprune", "false")
 	autosnapKeep, _ := s.store.GetSetting("retention.autosnap_keep", "3")
 	encManifest, _ := s.store.GetSetting("manifest.encrypt", "false")
+	embeddedRedis, _ := s.store.GetSetting("backup.embedded_redis", "true")
+	verifyUpload, _ := s.store.GetSetting("verify.upload", "true")
 	verifyDeep, _ := s.store.GetSetting("verify.deep", "false")
 	scrubDays, _ := s.store.GetSetting("scrub.interval_days", "0")
 	drillDays, _ := s.store.GetSetting("drill.interval_days", "0")
@@ -3899,6 +3901,8 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 		"retention.autosnap_keep":       autosnapKeep,
 		"manifest.encrypt":              encManifest,
 		"verify.deep":                   verifyDeep,
+		"verify.upload":                 verifyUpload,
+		"backup.embedded_redis":         embeddedRedis,
 		"scrub.interval_days":           scrubDays,
 		"drill.interval_days":           drillDays,
 		"appbackup.drill_interval_days": appDrillDays,
@@ -4000,7 +4004,7 @@ func coerceSetting(key, val string) (string, bool) {
 	switch key {
 	// F207: security.egress_audit is the dry run — the allow-list is evaluated
 	// and observed but never acted on. A boolean like the rest.
-	case "manifest.encrypt", "verify.deep", "backup.autotune_compression", "backup.synthetic_full", "tripwire.enabled", "index.always", "backup.fail_on_corrupt_db", "security.egress_audit":
+	case "manifest.encrypt", "verify.deep", "verify.upload", "backup.embedded_redis", "backup.autotune_compression", "backup.synthetic_full", "tripwire.enabled", "index.always", "backup.fail_on_corrupt_db", "security.egress_audit":
 		if val == "true" {
 			return "true", true
 		}

@@ -1573,6 +1573,7 @@ func (s *Server) Handler(uiFS fs.FS) http.Handler {
 	mux.Handle("POST /api/audit/verify-beacon", s.auth(s.csrf(http.HandlerFunc(s.handleAuditVerifyBeacon))))
 	mux.Handle("GET /api/settings", s.auth(http.HandlerFunc(s.handleGetSettings)))
 	mux.Handle("POST /api/settings", s.auth(s.csrf(http.HandlerFunc(s.handleSetSettings))))
+	mux.Handle("GET /api/recovery-overview", s.auth(http.HandlerFunc(s.handleRecoveryOverview)))
 	mux.Handle("GET /api/drills", s.auth(http.HandlerFunc(s.handleListDrills)))
 	// Encryption-key escrow & recovery (PLAN §9.2).
 	mux.Handle("GET /api/security/key-status", s.auth(http.HandlerFunc(s.handleKeyStatus)))

@@ -1265,6 +1265,10 @@ func (e *Engine) storeAndVerify(ctx context.Context, id, nodeName, stack, name s
 		if l.Kind != "dest" {
 			continue
 		}
+		if l.failedCheck() {
+			failedExternal++
+			continue
+		}
 		switch l.Status {
 		case "failed", LocationIncomplete:
 			failedExternal++
@@ -1278,13 +1282,13 @@ func (e *Engine) storeAndVerify(ctx context.Context, id, nodeName, stack, name s
 		e.logf(id, "INFO", "%d offsite destination(s) deferred to their upload window — this backup is verified locally and will be mirrored when the window opens (or via Send offsite now).", deferredExternal)
 	}
 	if failedExternal > 0 {
-		e.logf(id, "WARN", "DEGRADED offsite copies: %d destination(s) failed — this backup has %d good copy/copies (local + %d offsite). Not fully protected (3-2-1); DockBack keeps retrying automatically.",
+		e.logf(id, "WARN", "DEGRADED offsite copies: %d destination(s) failed — this backup has %d good copy/copies (local + %d offsite). Not fully protected (3-2-1); Pending uploads retry automatically. A failed read-back needs verification or a deliberate resend.",
 			failedExternal, 1+okExternal, okExternal)
 		// Operational alert (PLAN §9.15): the local copy is good but 3-2-1 isn't
 		// satisfied — surface it instead of leaving it in the log only. Throttled
 		// server-side so a persistent outage doesn't alert on every backup.
 		e.notify(notify.KindNoOffsite, "Offsite copy incomplete: "+name,
-			fmt.Sprintf("%s on %s backed up and verified locally, but %d offsite destination(s) failed — not fully protected (3-2-1). DockBack keeps retrying automatically.", name, nodeName, failedExternal))
+			fmt.Sprintf("%s on %s backed up and verified locally, but %d offsite destination(s) failed — not fully protected (3-2-1). Pending uploads retry automatically. A failed read-back needs verification or a deliberate resend.", name, nodeName, failedExternal))
 	}
 
 	// If the run was canceled (e.g. during a slow mirror), stop here so the
@@ -1831,6 +1835,13 @@ var mirrorRetryBackoff = 5 * time.Second
 // whether the local archive can still vouch for them (DBC-004).
 func (e *Engine) mirror(ctx context.Context, id, key string, manBytes []byte, sel []string, explicit, overrideWindow bool, repair repairPlan) []Location {
 	var written []Location
+	var proof struct {
+		CipherSHA256 string `json:"cipher_sha256"`
+	}
+	verify, _ := e.Store.GetSetting("verify.upload", "true")
+	if verify == "true" {
+		_ = json.Unmarshal(manBytes, &proof)
+	}
 	dests, err := e.Store.ListDestinations()
 	if err != nil || len(dests) == 0 {
 		return written
@@ -2011,6 +2022,20 @@ func (e *Engine) mirror(ctx context.Context, id, key string, manBytes []byte, se
 			loc.Detail = incompleteDetail + mirrorFailReason(eerr, false)
 		}
 		e.recordReplicaLock(ctx, id, backend, key, requiredSidecarSuffixes(seal), prior, &loc)
+		if eerr == nil && proof.CipherSHA256 != "" {
+			err := VerifyUpload(ctx, backend, key, loc, proof.CipherSHA256)
+			ok := err == nil
+			loc.VerifyOK = &ok
+			loc.VerifiedAt = time.Now().Unix()
+			if !ok {
+				loc.Detail = "Read-back failed: " + mirrorFailReason(err, false)
+				e.logf(id, "ERR", "Upload to %s completed but read-back failed: %v. Verify this copy before relying on it.", d.Name, err)
+				_ = e.Store.SetDestinationStatus(d.ID, "error")
+				written = append(written, loc)
+				continue
+			}
+			e.logf(id, "INFO", "Verified uploaded ciphertext on %s", d.Name)
+		}
 		written = append(written, loc)
 		if eerr != nil {
 			e.logf(id, "ERR", "Mirror to %s is incomplete: the archive is there but its recovery envelope is not (%v). Without the envelope, this copy cannot be opened if this instance's catalog is lost. Send offsite now repairs it.", d.Name, eerr)

@@ -12,6 +12,7 @@ import {
   Network, Plus, RefreshCw, Pencil, Trash2, Shield, GripHorizontal,
 } from "lucide-react";
 import { api, Node, Coverage, Cluster, RecoveryState, fmtBytes } from "../api";
+import RecoveryOverview from "../components/RecoveryOverview";
 import AddNodeModal from "../components/AddNodeModal";
 import BackupCloudIcon from "../components/BackupCloudIcon";
 import RecoveryWizard from "../components/RecoveryWizard";
@@ -255,6 +256,7 @@ export default function Dashboard() {
       </div>
 
 
+      <RecoveryOverview nodes={allNodes} />
       {allCopiesHere && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-warning">
           <AlertTriangle size={18} className="shrink-0" />

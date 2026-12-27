@@ -58,7 +58,11 @@ export default function MountReview() {
         const list = await api.nodes();
         if (!active) return;
         setNodes(list);
-        if (list.length) { setNode(list[0].id); return; }
+        if (list.length) {
+          const requested = new URLSearchParams(window.location.search).get("node");
+          setNode(list.find(n => n.id === requested)?.id ?? list[0].id);
+          return;
+        }
       } else {
         const list = await api.mountReview(node);
         if (active) {

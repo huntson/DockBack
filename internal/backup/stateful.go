@@ -161,6 +161,15 @@ func (e *Engine) guardStatefulVolumes(ctx context.Context, cli *client.Client, m
 		e.logf(logID, "INFO", "Could not check %s's mounts for database files (%v) — capturing them as ordinary files", name, err)
 		return pauseMode
 	}
+	enabled, _ := e.Store.GetSetting("backup.embedded_redis", "true")
+	if enabled == "true" {
+		for dest, kind := range found {
+			if kind == "redis" && checkpointEmbeddedRedis(ctx, cli, containerID, dest) {
+				e.addFinding(man, logID, "redis-rdb-checkpoint", FindingInfo, dest, "Embedded Redis completed a background snapshot. Restore dump.rdb with the application files while Redis is stopped.")
+				delete(found, dest)
+			}
+		}
+	}
 	forceStop, severity := decideStatefulVolumes(found, engineKind, pauseMode, pauseByOperator)
 	if severity == "" {
 		return pauseMode

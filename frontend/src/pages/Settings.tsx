@@ -31,7 +31,7 @@ import StepUpPrompt from "../components/StepUpPrompt";
 import { usePoll } from "../hooks/usePoll";
 
 // Settings options that a single global Save persists (deferred, not instant).
-const ENC_KEYS = ["manifest.encrypt", "verify.deep", "scrub.interval_days", "drill.interval_days", "drill.scope", "drill.per_cycle"];
+const ENC_KEYS = ["manifest.encrypt", "verify.deep", "verify.upload", "backup.embedded_redis", "scrub.interval_days", "drill.interval_days", "drill.scope", "drill.per_cycle"];
 // Performance & tuning knobs, formerly env-only, now settable in-app (F15).
 const TUNE_KEYS = ["db.ready_timeout_seconds", "schedule.jitter_seconds", "upload.max_mbps", "backup.bind_skip_gib", "scrub.per_cycle", "alert.dest_full_pct", "alert.forecast_days", "backup.sidecar_image", "backup.max_concurrent", "backup.max_concurrent_per_node", "restore.health_timeout_seconds", "restore.test_clone_ttl_hours", "drill.boot_wait_seconds", "critical.rpo_min_seconds", "critical.tick_seconds", "critical.fail_limit", "alert.anomaly_factor", "retention.autosnap_keep", "backup.autotune_compression", "backup.synthetic_full", "tripwire.enabled", "tripwire.min_files", "tripwire.changed_pct", "tripwire.deleted_pct", "index.always", "backup.fail_on_corrupt_db"];
 
@@ -1133,6 +1133,24 @@ function SettingsInner() {
             <input
               type="checkbox"
               className="mt-0.5"
+              checked={s["backup.embedded_redis"] !== "false"}
+              onChange={(e) => setS({ ...s, "backup.embedded_redis": String(e.target.checked) })}
+            />
+            <span>Refresh embedded Redis snapshots
+              <span className="mt-0.5 block text-xs text-on-surface-variant">Ask a matching local Redis server to run BGSAVE before copying its mounted dump.rdb. This uses extra memory and disk I/O. Unsupported layouts keep their existing database warnings.</span>
+            </span>
+          </label>
+          <label className="mt-2 flex cursor-pointer items-start gap-3 rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5"
+              checked={s["verify.upload"] !== "false"}
+              onChange={(e) => setS({ ...s, "verify.upload": String(e.target.checked) })}
+            />
+            <span>Verify container backups after upload
+              <span className="mt-0.5 block text-xs text-on-surface-variant">Read each uploaded archive back and compare its checksum. This adds one full download per copy and may incur transfer charges. Application backups always check their upload.</span>
+            </span>
+          </label>
+          <label className="mt-2 flex cursor-pointer items-start gap-3 rounded border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5"
               checked={s["verify.deep"] === "true"}
               onChange={(e) => setS({ ...s, "verify.deep": e.target.checked ? "true" : "false" })}
             />

@@ -1064,6 +1064,11 @@ export interface DrillStatus {
 }
 
 export const api = {
+  recoveryOverview: () => req<{
+    selected: number; local: number; external: number; targets: number; unknown: number;
+    drilled: number; drill_days: number; excluded: number;
+    issues: {node: string; target: string; id: string; action: string; route: string}[];
+  }>("GET", "/api/recovery-overview"),
   me: () => req<{ username: string; expires_at: number; idle_expires_at: number; extended: boolean }>("GET", "/api/me"),
   extendSession: () => req<{ expires_at: number; idle_expires_at: number; extended: boolean }>("POST", "/api/session/extend", {}),
   // Slides the sliding idle-timeout window; called (throttled) on real user
@@ -1499,8 +1504,8 @@ export const api = {
   exportGrant: (id: string, purpose: "download" | "extract", password?: string, code?: string) =>
     req<{ ticket: string; expires_in: number }>("POST", `/api/backups/${id}/export-grant`, { purpose, password, code }),
   // Step 25: one download for a whole stack — every service's newest backup, decrypted, in one zip.
-  stackExportGrant: (node: string, project: string, password?: string, code?: string, portainerGroup?: string) =>
-    req<{ ticket: string; expires_in: number }>("POST", `/api/nodes/${encodeURIComponent(node)}/stacks/${encodeURIComponent(project)}/export-grant${portainerGroup === undefined ? "" : `?portainer=1&group=${encodeURIComponent(portainerGroup)}`}`, { password, code }),
+  stackExportGrant: (node: string, project: string, password?: string, code?: string, portainerGroup?: string, rebuild = false) =>
+    req<{ ticket: string; expires_in: number }>("POST", `/api/nodes/${encodeURIComponent(node)}/stacks/${encodeURIComponent(project)}/export-grant${portainerGroup === undefined ? "" : `?portainer=1&group=${encodeURIComponent(portainerGroup)}${rebuild ? "&rebuild=1" : ""}`}`, { password, code }),
   stackDownloadURL: (node: string, project: string, ticket: string) =>
     `/api/nodes/${encodeURIComponent(node)}/stacks/${encodeURIComponent(project)}/download?ticket=${encodeURIComponent(ticket)}`,
   // Step 28: a node's frozen evidence — every container's inspect (environment names only), networks, volumes.
