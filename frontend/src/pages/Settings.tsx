@@ -811,6 +811,22 @@ function SettingsInner() {
     await restoreUpload(file);
   };
 
+  const [appSource, setAppSource] = useState("");
+  const copyDestination = async () => {
+    const source = dests.find(d => d.enabled && d.id === appSource);
+    if (!source || extBusy) return;
+    setExtBusy(true);
+    setExtMsg(null);
+    try {
+      await api.copyAppDestination(source.id, source.name);
+      setAppSource("");
+      loadAppDests();
+      setExtMsg({ ok: true, text: "Destination copied. Use Back up to external now to verify the upload." });
+    } catch (err) {
+      setExtMsg({ ok: false, text: (err as Error).message });
+    } finally { setExtBusy(false); }
+  };
+
   const backupExternal = async () => {
     setExtBusy(true); setExtMsg(null);
     try {
@@ -2004,6 +2020,17 @@ function SettingsInner() {
             destinations used for container backups, so a host failure doesn't take your only copy.
           </p>
 
+          {dests.some(d => d.enabled) && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <select aria-label="Saved container destination" className="rounded border border-outline-variant bg-surface p-2 text-sm"
+                value={appSource} disabled={extBusy} onChange={e => setAppSource(e.target.value)}>
+                <option value="">Choose a saved container destination</option>
+                {dests.filter(d => d.enabled).map(d => <option key={d.id} value={d.id}>{d.name} ({d.type})</option>)}
+              </select>
+              <Button variant="secondary" disabled={!appSource || extBusy} onClick={copyDestination}>Copy destination</Button>
+              <p className="w-full text-xs text-on-surface-variant">Copies the current credentials and folder for encrypted application backups. Later changes to the original destination do not sync.</p>
+            </div>
+          )}
           {extMsg && <div className={`mb-3 max-w-3xl rounded px-3 py-2 text-sm ${extMsg.ok ? "bg-success/10 text-success" : "bg-error/10 text-error"}`}>{extMsg.text}</div>}
 
           <div className="space-y-2">

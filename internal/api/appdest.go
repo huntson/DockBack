@@ -63,10 +63,33 @@ func (s *Server) handleAppDestList(w http.ResponseWriter, r *http.Request) {
 
 // handleAppDestAdd stores a new app-backup destination (credentials encrypted).
 func (s *Server) handleAppDestAdd(w http.ResponseWriter, r *http.Request) {
-	var req destReq
+	var req struct {
+		destReq
+		SourceID string `json:"source_id"`
+	}
 	if err := readJSON(r, &req); err != nil {
 		errJSON(w, http.StatusBadRequest, "invalid request")
 		return
+	}
+	// Copy only a complete, enabled destination. Never combine a stored
+	// credential with a caller-supplied host, provider or path.
+	if req.SourceID != "" {
+		if req.Type != "" || req.Config != nil {
+			errJSON(w, http.StatusBadRequest, "A saved destination cannot be overridden")
+			return
+		}
+		source, err := s.store.GetDestination(req.SourceID)
+		if err != nil || source == nil || !source.Enabled {
+			errJSON(w, http.StatusBadRequest, "Choose an enabled container destination")
+			return
+		}
+		cfg, err := s.decryptDestConfig(source)
+		if err != nil {
+			errJSON(w, http.StatusInternalServerError, "Could not open the saved destination")
+			return
+		}
+		req.Config = cfg
+		req.Type = source.Type
 	}
 	if req.Name == "" || req.Type == "" {
 		errJSON(w, http.StatusBadRequest, "name and type are required")

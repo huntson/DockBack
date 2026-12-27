@@ -261,3 +261,39 @@ func TestAppDestKeepsAnExistingPin(t *testing.T) {
 		t.Errorf("an existing pin must never be overwritten: %q", got["host_key"])
 	}
 }
+
+func TestAppDestinationCopyKeepsCredentialsServerSide(t *testing.T) {
+	s := appDestServer(t)
+	cfg := map[string]string{"host": "nas.invalid", "share": "backups", "username": "backup", "password": "never-return-me"}
+	enc, err := s.encryptDestConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"enabled", "disabled"} {
+		if err := s.store.CreateDestination(&store.Destination{ID: id, Name: id, Enabled: id == "enabled", Type: "synology", ConfigEnc: enc}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, b := range []map[string]any{
+		{"source_id": "missing", "name": "copy"},
+		{"source_id": "disabled", "name": "copy"},
+		{"source_id": "enabled", "name": "copy", "config": map[string]string{"host": "other.invalid"}},
+		{"source_id": "enabled", "name": "copy", "type": "smb"},
+	} {
+		if r := postAppDest(t, s, b); r.Code != 400 {
+			t.Fatal(r.Code)
+		}
+	}
+	r := postAppDest(t, s, map[string]any{"name": "copy", "source_id": "enabled"})
+	if r.Code != 200 || strings.Contains(r.Body.String(), cfg["password"]) {
+		t.Fatal("copy failed or exposed credentials", r.Code)
+	}
+	list, err := s.store.ListAppDestinations()
+	if err != nil || len(list) != 1 || !list[0].Enabled || list[0].Type != "synology" {
+		t.Fatal("unexpected destination list", err)
+	}
+	got, err := s.decryptDestConfig(list[0])
+	if err != nil || got["password"] != cfg["password"] || got["host"] != cfg["host"] || string(enc) == string(list[0].ConfigEnc) {
+		t.Fatal("copy was not sealed independently")
+	}
+}

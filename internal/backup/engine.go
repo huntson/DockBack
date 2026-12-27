@@ -992,7 +992,9 @@ func (e *Engine) Run(ctx context.Context, nodeName string, opts Options) (string
 	// #3: a database whose image nobody recognises is still a database. Quiesce
 	// the copy window rather than tear its data directory, and record in the
 	// manifest that this went out as a file copy and not a dump.
-	pm = e.guardStatefulVolumes(ctx, cli, man, opts.ContainerID, id, name, engineKind, pm, pauseByOperator, volDests)
+	if running {
+		pm = e.guardStatefulVolumes(ctx, cli, man, opts.ContainerID, id, name, engineKind, pm, pauseByOperator, volDests)
+	}
 	// F145: when an application declares its own quiesce default and that is what
 	// this run is using, say so and say why. A default that differs from the
 	// shipped one must be visible, or an operator cannot disagree with it.
@@ -3845,7 +3847,7 @@ func (e *Engine) captureStackEnv(ctx context.Context, readHostFile hostFileReade
 		// Absent is the common case and not worth a warning; anything else is
 		// worth one line, because its absence is what silently keeps an old
 		// address alive after a move.
-		if !strings.Contains(strings.ToLower(ferr.Error()), "no such file") {
+		if ferr != errOptionalPortainerEnv && (strings.TrimSpace(envFileLabel) != "" || !strings.Contains(strings.ToLower(ferr.Error()), "no such file")) {
 			e.logf(id, "WARN", "Could not read the stack's .env at %q from the source host: %v", envPath, ferr)
 		}
 		return false

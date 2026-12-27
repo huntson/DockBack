@@ -1131,6 +1131,7 @@ export const api = {
     `/api/app-backup/download?file=${encodeURIComponent(file)}&ticket=${encodeURIComponent(ticket)}`,
   // App-backup external destinations (separate from container destinations).
   appDestinations: () => req<AppDest[]>("GET", "/api/app-backup/destinations"),
+  copyAppDestination: (source_id: string, name: string) => req<{ id: string }>("POST", "/api/app-backup/destinations", { source_id, name }),
   addAppDestination: (d: { name: string; type: string; config: Record<string, string> }) => req<{ id: string }>("POST", "/api/app-backup/destinations", d),
   toggleAppDestination: (id: string, enabled: boolean) => req<{ enabled: boolean }>("PUT", `/api/app-backup/destinations/${id}`, { enabled }),
   deleteAppDestination: (id: string) => req<unknown>("DELETE", `/api/app-backup/destinations/${id}`),
